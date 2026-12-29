@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Training">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Training</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#111;--mut:#666;--acc:#0a66c2;--ok:#1b7f3b;--line:#ddd}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--mut:#9a9aa0;--acc:#4da3ff;--ok:#4cd471;--line:#333}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px 110px}
+h1{font-size:24px}h2{font-size:17px;margin:0 0 4px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+.mut{color:var(--mut);font-size:14px}.tip{color:var(--ok);font-size:14px;font-weight:600}
+button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer;display:inline-block}
+button.sec,.btn.sec{background:transparent;color:var(--acc);border:1px solid var(--line)}
+button.done{background:var(--ok)}
+.big{display:block;width:100%;margin:10px 0;font-size:18px;text-align:center}
+input,select{font:inherit;width:100%;min-height:44px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.row{display:grid;grid-template-columns:22px 1fr 1fr 52px;gap:8px;align-items:center;margin-top:8px}
+#timer{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#timer[hidden]{display:none}#timer b{font-size:30px;font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border-top:1px solid var(--line);vertical-align:top}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="timer" hidden><b id="tval"></b><span class="mut">Pause</span><span><button class="sec" id="tplus">+15 s</button> <button id="tstop">Ende</button></span></div>
+<script src="app.js"></script>
+</body>
+</html>
