@@ -1,4 +1,4 @@
-const C='training-v1',F=['./','index.html','app.js','manifest.webmanifest','icon.png'];
+const C='training-v2',F=['./','index.html','app.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
 // Netz zuerst, damit Updates ankommen; ohne Netz aus dem Cache
 self.addEventListener('fetch',e=>{
