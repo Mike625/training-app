@@ -59,8 +59,9 @@ const GRUPPE=n=>Object.keys(UEBUNGEN).find(g=>UEBUNGEN[g].includes(n))||'Eigene'
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
 
 function edit(k){
+  seite('training');
   const l=S.programm[k];
-  app.innerHTML=`<button class="sec" data-act="home">‹ Zurück</button><h1>Einheit ${esc(k)} anpassen</h1>`+l.map((line,i)=>{
+  app.innerHTML=`<button class="zurueck" data-act="menu">‹ Menü</button><h1>Einheit ${esc(k)} anpassen</h1>`+l.map((line,i)=>{
     const e=parse(line),f=(key,label)=>`<label class="mut">${label}<input inputmode="numeric" data-ed="${key}" data-k="${esc(k)}" data-i="${i}" value="${e[key]}"></label>`;
     return `<div class="card"><h2>${esc(e.name)}</h2><div class="mut">${esc(GRUPPE(e.name))}</div><div class="drei">${f('saetze','Sätze')}${f('min',e.zeit?'Sek. von':'Wdh. von')}${f('max','bis')}</div>
 <div class="knopf"><button class="sec" data-act="hoch" data-k="${esc(k)}" data-i="${i}" aria-label="nach oben">↑</button><button class="sec" data-act="runter" data-k="${esc(k)}" data-i="${i}" aria-label="nach unten">↓</button><button class="sec" data-act="tausch" data-k="${esc(k)}" data-i="${i}">Tauschen</button><button class="sec" data-act="weg" data-k="${esc(k)}" data-i="${i}">Entfernen</button></div></div>`;
@@ -68,7 +69,8 @@ function edit(k){
 }
 let ziel=null; // {k, i}: i = null bedeutet neue Übung
 function picker(){
-  app.innerHTML=`<button class="sec" data-act="edit" data-k="${esc(ziel.k)}">‹ Zurück</button><h1>Übung wählen</h1>
+  seite('');
+  app.innerHTML=`<button class="zurueck" data-act="edit" data-k="${esc(ziel.k)}">‹ Zurück</button><h1>Übung wählen</h1>
 <input id="suche" type="search" placeholder="Suchen, z. B. Rudern oder Brust" autocomplete="off"><div id="treffer"></div>`;
   treffer('');
 }
@@ -100,77 +102,60 @@ function volumen(){
   return {einheiten,z};
 }
 function saetzeSeite(){
+  seite('verlauf');
   const {einheiten,z}=volumen();
-  app.innerHTML=`<button class="sec" data-act="home">‹ Zurück</button><h1>Sätze je Muskelgruppe</h1><div class="card"><table>
+  app.innerHTML=`<button class="zurueck" data-act="liste">‹ Verlauf</button><h1>Sätze je Muskelgruppe</h1><div class="card"><table>
 <tr><td class="mut">Gruppe</td><td class="mut">7 Tage</td>${einheiten.map(k=>`<td class="mut">Plan ${esc(k)}</td>`).join('')}</tr>
 ${[...Object.keys(UEBUNGEN),'Eigene'].filter(g=>g!=='Eigene'||z[g]).map(g=>`<tr><td>${g}</td><td><b>${z[g]?.ist||0}</b></td>${einheiten.map(k=>`<td>${z[g]?.['p'+k]||0}</td>`).join('')}</tr>`).join('')}
 </table></div><p class="mut">Richtwert für Muskelaufbau: etwa 10 Sätze je Muskelgruppe und Woche (<a href="https://acsm.org/resistance-training-guidelines-update-2026/" target="_blank" rel="noopener">ACSM 2026</a>). Jede Übung zählt hier nur für ihre Hauptgruppe; mitarbeitende Muskeln (z. B. Trizeps beim Drücken) sind nicht eingerechnet.</p>`;
 }
 function koerperSeite(){
+  seite('koerper');
   const l=S.koerper||[];
   const block=(feld,titel,einheit)=>{
     const pts=l.filter(x=>x[feld]!=null).map(x=>({datum:x.datum,kg:x[feld]}));
     return `<div class="card"><h2>${titel} (${einheit})</h2>${chart(pts,titel+' in '+einheit,einheit)}</div>`;
   };
-  app.innerHTML=`<button class="sec" data-act="home">‹ Zurück</button><h1>Körperwerte</h1>
+  app.innerHTML=`<header><h1>Körper</h1></header>
 <div class="card"><label>Körpergewicht (kg)<input id="kkg" inputmode="decimal"></label><label>Bauchumfang (cm)<input id="kcm" inputmode="decimal"></label><button class="big" data-act="kneu">Für heute speichern</button></div>
 ${block('kg','Körpergewicht','kg')}${block('umfang','Bauchumfang','cm')}
 <div class="card"><table>${l.slice().reverse().map(x=>`<tr><td>${day(x.datum)}</td><td>${x.kg!=null?fmt(x.kg)+' kg':'–'}</td><td>${x.umfang!=null?fmt(x.umfang)+' cm':'–'}</td><td><button class="sec" data-act="kweg" data-n="${esc(x.datum)}" aria-label="Eintrag löschen">×</button></td></tr>`).join('')}</table></div>`;
 }
 
-// Text für eine Auswertung in Claude; die Daten verlassen das Gerät erst beim Einfügen
-const AUFGABEN={
-  fortschritt:['Fortschritt auswerten','Beurteile meinen Fortschritt: Wo stagniere ich, wo kann ich steigern, was fällt auf?'],
-  uebungen:['Übungen vorschlagen','Schlage passende Übungen oder Alternativen vor (Anytime Fitness), mit Begründung.'],
-  plan:['Plan anpassen','Überarbeite Sätze, Wiederholungen und Aufteilung der Einheiten und nenne die Änderungen konkret.'],
-  technik:['Frage zur Ausführung','Erkläre Ausführung, typische Fehler und Geräteeinstellung.']
-};
-function frage(art,zusatz){
-  const namen=[...new Set(Object.values(S.programm).flat().map(x=>parse(x).name))];
-  const verlauf=namen.map(n=>`${n}: `+(history(n).slice(-6).map(h=>`${day(h.datum)} ${h.saetze?h.saetze.map(s=>fmt(s.kg)+' kg x '+s.wdh).join(', '):(h.kg===null?'–':fmt(h.kg)+' kg')}`).join('; ')||'noch kein Eintrag'));
-  const einst=namen.filter(n=>S.einstellungen[n]).map(n=>n+': '+S.einstellungen[n]);
-  const koerper=(S.koerper||[]).slice(-8).map(x=>`${day(x.datum)} ${x.kg!=null?fmt(x.kg)+' kg':''} ${x.umfang!=null?fmt(x.umfang)+' cm Bauch':''}`);
-  return `Du bist mein Trainingsberater. Antworte auf Deutsch, sachlich, auf Uni-Niveau und mit Quellen. Ziel: Muskelaufbau und Fettabbau, meist 2 Einheiten pro Woche. Heute ist der ${day(today())}.
-Aufgabe: ${AUFGABEN[art][1]}${zusatz?'\nMeine Frage dazu: '+zusatz:''}
-
-Programm:
-${Object.entries(S.programm).map(([k,l])=>k+': '+l.join(', ')).join('\n')}
-
-Letzte Einträge:
-${verlauf.join('\n')}${einst.length?'\n\nGeräteeinstellungen:\n'+einst.join('\n'):''}${koerper.length?'\n\nKörperwerte:\n'+koerper.join('\n'):''}`;
+// Aktiver Reiter; leer = Leiste ausblenden (Training und Auswahl)
+function seite(tab){
+  document.body.dataset.tab=S.programm?tab:'';
+  for(const b of document.querySelectorAll('#nav button')) b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false');
 }
-function kiSeite(){
-  app.innerHTML=`<button class="sec" data-act="home">‹ Zurück</button><h1>Mit Claude auswerten</h1>
-<label>Aufgabe<select id="kiart">${Object.entries(AUFGABEN).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label>
-<label>Deine Frage (optional)<input id="kizusatz" placeholder="z. B. Alternative zur Beinpresse"></label>
-<p class="mut">Text kopieren, Claude öffnen und einfügen. Erst dann verlassen diese Daten dein Gerät.</p>
-<textarea id="kitext" rows="12" readonly></textarea><button class="big" data-act="kopieren">Text kopieren</button><a class="btn sec big" href="https://claude.ai/new" target="_blank" rel="noopener">Claude öffnen</a>`;
-  kiText();
-}
-const kiText=()=>{document.getElementById('kitext').value=frage(document.getElementById('kiart').value,document.getElementById('kizusatz').value.trim())};
-
+const IMPORT='<label class="btn zeile">Daten importieren<input type="file" id="file" accept=".json,application/json" hidden></label>';
 function start(){
-  app.innerHTML='<h1>Training</h1>';
+  seite('training');
+  app.innerHTML=`<header><h1 class="logo">Training</h1>${S.programm?'<button class="icon" data-act="menu" aria-label="Menü">⋯</button>':''}</header>`;
   if(!S.programm){
-    app.innerHTML+='<div class="card">Noch keine Daten. Importiere deine Datei <b>trainingsdaten.json</b>. Sie bleibt nur auf diesem Gerät.</div>';
-  }else{
-    if(S.entwurf) app.innerHTML+=`<button class="big done" data-act="weiter">Einheit ${esc(S.entwurf.einheit)} fortsetzen</button>`;
-    const last=S.verlauf.filter(e=>e.einheit).map(e=>e).pop();
-    if(last) app.innerHTML+=`<p class="mut">Zuletzt: Einheit ${esc(last.einheit)} am ${day(last.datum)}</p>`;
-    for(const k of Object.keys(S.programm)) app.innerHTML+=`<button class="big" data-act="start" data-k="${esc(k)}">Einheit ${esc(k)} starten</button>`;
-    app.innerHTML+='<button class="big sec" data-act="liste">Verlauf je Übung</button>';
-    for(const k of Object.keys(S.programm)) app.innerHTML+=`<button class="big sec" data-act="edit" data-k="${esc(k)}">Übungen in ${esc(k)} anpassen</button>`;
-    app.innerHTML+='<button class="big sec" data-act="neueinheit">Neue Einheit anlegen</button>';
-    app.innerHTML+='<button class="big sec" data-act="saetze">Sätze je Muskelgruppe</button><button class="big sec" data-act="koerper">Körperwerte</button><button class="big sec" data-act="ki">Mit Claude auswerten</button>';
-    app.innerHTML+=`<div class="card">Pause <select id="pause">${[60,75,90].map(s=>`<option value="${s}" ${s===S.pause?'selected':''}>${s} s</option>`).join('')}</select></div>`;
-    app.innerHTML+='<button class="sec big" data-act="export">Sicherung speichern</button>';
+    app.innerHTML+='<div class="card">Noch keine Daten. Importiere deine Datei <b>trainingsdaten.json</b>. Sie bleibt nur auf diesem Gerät.</div>'+IMPORT;
+    return;
   }
-  app.innerHTML+='<label class="btn sec big">Daten importieren<input type="file" id="file" accept=".json,application/json" hidden></label>';
+  app.innerHTML+=`<div class="kreise">${Object.keys(S.programm).map(k=>`<button data-act="start" data-k="${esc(k)}" aria-label="Einheit ${esc(k)} starten"><span class="ring"><span>${esc(k.slice(0,2))}</span></span>Einheit ${esc(k)}</button>`).join('')}<button data-act="neueinheit"><span class="ring neu"><span>+</span></span>Neu</button></div>`;
+  if(S.entwurf) app.innerHTML+=`<button class="big" data-act="weiter">Einheit ${esc(S.entwurf.einheit)} fortsetzen</button>`;
+  for(const [k,l] of Object.entries(S.programm)){
+    const last=S.verlauf.filter(e=>e.einheit===k).pop();
+    app.innerHTML+=`<article class="card"><div class="kopf"><span class="ring klein"><span>${esc(k.slice(0,2))}</span></span><div><h2>Einheit ${esc(k)}</h2><div class="mut">${last?'Zuletzt am '+day(last.datum):'Noch nicht erfasst'} · ${l.length} Übungen</div></div></div>
+<p class="mut">${l.map(x=>esc(parse(x).name)).join(' · ')}</p><button class="big" data-act="start" data-k="${esc(k)}">Starten</button></article>`;
+  }
+}
+function menu(){
+  seite('training');
+  app.innerHTML=`<button class="zurueck" data-act="home">‹ Zurück</button><h1>Menü</h1><div class="liste">
+${Object.keys(S.programm).map(k=>`<button class="zeile" data-act="edit" data-k="${esc(k)}">Übungen in ${esc(k)} anpassen</button>`).join('')}
+<button class="zeile" data-act="neueinheit">Neue Einheit anlegen</button>
+<label class="zeile">Pause<select id="pause">${[60,75,90].map(s=>`<option value="${s}" ${s===S.pause?'selected':''}>${s} s</option>`).join('')}</select></label>
+<button class="zeile" data-act="export">Sicherung speichern</button>${IMPORT}</div>`;
 }
 
 function training(){
+  seite('');
   const d=S.entwurf;
-  app.innerHTML=`<button class="sec" data-act="home">‹ Zurück</button><h1>Einheit ${esc(d.einheit)}</h1>`;
+  app.innerHTML=`<button class="zurueck" data-act="home">‹ Zurück</button><h1>Einheit ${esc(d.einheit)}</h1>`;
   S.programm[d.einheit].forEach((line,i)=>{
     const ex=parse(line),a=advice(ex,d.einheit),h=history(ex.name),last=h[h.length-1];
     const u=d.u[ex.name]??={kg:a.kg,saetze:Array.from({length:ex.saetze},()=>({kg:'',wdh:'',ok:false}))};
@@ -205,8 +190,12 @@ function finish(){
 }
 
 function list(){
+  seite('verlauf');
   const names=[...new Set(S.verlauf.flatMap(e=>Object.keys(e.gewichte_kg)))].sort((a,b)=>a.localeCompare(b,'de'));
-  app.innerHTML='<button class="sec" data-act="home">‹ Zurück</button><h1>Verlauf</h1>'+names.map(n=>`<button class="big sec" data-act="detail" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  app.innerHTML=`<header><h1>Verlauf</h1></header><div class="liste"><button class="zeile" data-act="saetze">Sätze je Muskelgruppe</button></div><div class="liste">${names.map(n=>{
+    const h=history(n),l=h[h.length-1];
+    return `<button class="zeile" data-act="detail" data-n="${esc(n)}"><span class="ring klein"><span>${esc(n[0])}</span></span><span class="name">${esc(n)}<small>${esc(GRUPPE(n))}</small></span><b>${l.kg===null?'–':fmt(l.kg)+' kg'}</b></button>`;
+  }).join('')}</div>`;
 }
 function chart(pts,label='Gewicht in kg',einheit='kg'){
   if(pts.length<2) return '<p class="mut">Für ein Diagramm sind mindestens zwei datierte Einträge nötig.</p>';
@@ -219,8 +208,9 @@ function chart(pts,label='Gewicht in kg',einheit='kg'){
 ${pts.map((p,i)=>`<circle cx="${X(t[i])}" cy="${Y(p.kg)}" r="3" fill="var(--acc)"><title>${day(p.datum)}: ${fmt(p.kg)} ${einheit}</title></circle>`).join('')}</svg>`;
 }
 function detail(n){
+  seite('verlauf');
   const h=history(n),o=S.opt[n]||{};
-  app.innerHTML=`<button class="sec" data-act="liste">‹ Zurück</button><h1>${esc(n)}</h1>
+  app.innerHTML=`<button class="zurueck" data-act="liste">‹ Verlauf</button><h1>${esc(n)}</h1>
 <div class="card">${chart(h.filter(x=>x.datum&&x.kg!==null))}</div>
 <div class="card"><label>Schrittweite (kg)<input inputmode="decimal" data-opt="schritt" data-n="${esc(n)}" value="${fmt(step(n))}"></label>
 <label><input type="checkbox" style="width:auto" data-opt="seite" data-n="${esc(n)}" ${o.seite?'checked':''}> Gewicht gilt pro Seite</label></div>
@@ -236,6 +226,10 @@ function draw(){
 }
 function stopTimer(){clearInterval(tick);document.getElementById('timer').hidden=true}
 document.getElementById('tstop').onclick=stopTimer;
+document.getElementById('nav').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b) return;
+  ({training:start,verlauf:list,koerper:koerperSeite})[b.dataset.tab]();scrollTo(0,0);
+});
 document.getElementById('tplus').onclick=()=>{end=Math.max(end,Date.now())+15000;clearInterval(tick);tick=setInterval(draw,250);draw()};
 
 function valid(j){return j&&j.programm&&Object.values(j.programm).every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'))&&Array.isArray(j.verlauf)&&j.verlauf.every(e=>e&&typeof e.gewichte_kg==='object')}
@@ -244,6 +238,7 @@ app.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b) return;
   const {act,k,n,j}=b.dataset,i=+b.dataset.i;
   if(act==='home') start();
+  else if(act==='menu'){menu();scrollTo(0,0)}
   else if(act==='weiter') training();
   else if(act==='start'){
     if(S.entwurf&&!confirm('Offene Einheit verwerfen?')) return;
@@ -272,8 +267,7 @@ app.addEventListener('click',ev=>{
     const zeit=/^(Plank|Seitstütz)$/.test(n);
     if(zeit!==e.zeit) Object.assign(e,zeit?{min:30,max:45}:{min:8,max:12},{zeit});
     l[ziel.i??l.length]=zeile({...e,name:n});save();edit(ziel.k);
-  }else if(act==='ki'){kiSeite();scrollTo(0,0)}
-  else if(act==='saetze'){saetzeSeite();scrollTo(0,0)}
+  }else if(act==='saetze'){saetzeSeite();scrollTo(0,0)}
   else if(act==='koerper'){koerperSeite();scrollTo(0,0)}
   else if(act==='kneu'){
     const kg=num(document.getElementById('kkg').value),umfang=num(document.getElementById('kcm').value);
@@ -295,9 +289,6 @@ app.addEventListener('click',ev=>{
     delete S.programm[k];
     if(S.entwurf?.einheit===k){S.entwurf=null;stopTimer()}
     save();start();
-  }else if(act==='kopieren'){
-    const t=document.getElementById('kitext');
-    navigator.clipboard.writeText(t.value).then(()=>b.textContent='Kopiert ✓').catch(()=>{t.select();alert('Bitte den markierten Text manuell kopieren.')});
   }
   else if(act==='liste'){list();scrollTo(0,0)}
   else if(act==='detail'){detail(n);scrollTo(0,0)}
@@ -311,13 +302,11 @@ app.addEventListener('click',ev=>{
 app.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='suche') treffer(t.value);
-  else if(t.id==='kizusatz') kiText();
   else if(t.dataset.f){S.entwurf.u[t.dataset.n].saetze[t.dataset.j][t.dataset.f]=t.value;save()}
 });
 app.addEventListener('change',async ev=>{
   const t=ev.target;
   if(t.id==='pause'){S.pause=+t.value;save()}
-  else if(t.id==='kiart') kiText();
   else if(t.dataset.ed){
     const {k,i,ed}=t.dataset,e=parse(S.programm[k][i]),v=Math.round(num(t.value));
     if(v>=1&&v<=(ed==='saetze'?10:600)){
