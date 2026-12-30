@@ -132,7 +132,7 @@ function start(){
   seite('training');
   app.innerHTML=`<header><h1 class="logo">Training</h1>${S.programm?'<button class="icon" data-act="menu" aria-label="Menü">⋯</button>':''}</header>`;
   if(!S.programm){
-    app.innerHTML+='<div class="card">Noch keine Daten. Importiere deine Datei <b>trainingsdaten.json</b>. Sie bleibt nur auf diesem Gerät.</div>'+IMPORT;
+    app.innerHTML+='<div class="card">Noch keine Daten. Importiere deine Datei <b>trainingsdaten.json</b>. Sie bleibt nur auf diesem Gerät.</div>'+IMPORT+'<div class="card">Noch keine Datei? Starte mit zwei leeren Einheiten und wähle deine Übungen selbst.</div><button class="big" data-act="leer">Neu starten ohne Datei</button>';
     return;
   }
   app.innerHTML+=`<div class="kreise">${Object.keys(S.programm).map(k=>`<button data-act="start" data-k="${esc(k)}" aria-label="Einheit ${esc(k)} starten"><span class="ring"><span>${esc(k.slice(0,2))}</span></span>Einheit ${esc(k)}</button>`).join('')}<button data-act="neueinheit"><span class="ring neu"><span>+</span></span>Neu</button></div>`;
@@ -140,7 +140,7 @@ function start(){
   for(const [k,l] of Object.entries(S.programm)){
     const last=S.verlauf.filter(e=>e.einheit===k).pop();
     app.innerHTML+=`<article class="card"><div class="kopf"><span class="ring klein"><span>${esc(k.slice(0,2))}</span></span><div><h2>Einheit ${esc(k)}</h2><div class="mut">${last?'Zuletzt am '+day(last.datum):'Noch nicht erfasst'} · ${l.length} Übungen</div></div></div>
-<p class="mut">${l.map(x=>esc(parse(x).name)).join(' · ')}</p><button class="big" data-act="start" data-k="${esc(k)}">Starten</button></article>`;
+<p class="mut">${l.map(x=>esc(parse(x).name)).join(' · ')}</p><button class="big" data-act="start" data-k="${esc(k)}">${l.length?'Starten':'Übungen hinzufügen'}</button></article>`;
   }
 }
 function menu(){
@@ -240,6 +240,8 @@ app.addEventListener('click',ev=>{
   if(act==='home') start();
   else if(act==='menu'){menu();scrollTo(0,0)}
   else if(act==='weiter') training();
+  else if(act==='leer'){S.programm={A:[],B:[]};save();start()}
+  else if(act==='start'&&!S.programm[k].length){edit(k);scrollTo(0,0)}
   else if(act==='start'){
     if(S.entwurf&&!confirm('Offene Einheit verwerfen?')) return;
     S.entwurf={einheit:k,datum:today(),u:{}};save();training();scrollTo(0,0);
